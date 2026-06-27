@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pukul Bintang! 🌟</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0c29;
+    --bg2: #1a1550;
+    --gold: #FFD700;
+    --hot: #FF6B35;
+    --cool: #4ECDC4;
+    --purple: #a855f7;
+    --glow: rgba(255, 215, 0, 0.4);
+  }
+
+  body {
+    min-height: 100vh;
+    background: radial-gradient(ellipse at top, #1a1550 0%, #0f0c29 60%);
+    font-family: 'Nunito', sans-serif;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+
+  h1 {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    color: var(--gold);
+    text-shadow: 0 0 20px var(--glow), 0 2px 0 #a87800;
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+  }
+
+  .subtitle {
+    font-size: 0.95rem;
+    color: #a0a0c0;
+    margin-bottom: 18px;
+    letter-spacing: 1px;
+  }
+
+  /* ── HUD ── */
+  .hud {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .hud-card {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 16px;
+    padding: 10px 22px;
+    text-align: center;
+    min-width: 100px;
+    backdrop-filter: blur(8px);
+  }
+
+  .hud-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #8888aa;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .hud-value {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.8rem;
+    color: var(--gold);
+    line-height: 1;
+  }
+
+  #timer-val { color: var(--cool); }
+  #highscore-val { color: var(--purple); }
+
+  /* ── GRID ── */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    max-width: 420px;
+    width: 100%;
+    margin-bottom: 24px;
+  }
+
+  .cell {
+    aspect-ratio: 1;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.05);
+    border: 2px solid rgba(255,255,255,0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(1.8rem, 6vw, 2.4rem);
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.08s, background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cell:active { transform: scale(0.88); }
+
+  .cell.active {
+    background: rgba(255, 215, 0, 0.15);
+    border-color: var(--gold);
+    box-shadow: 0 0 18px var(--glow), inset 0 0 12px rgba(255,215,0,0.08);
+    animation: pulse 0.6s ease-in-out infinite alternate;
+  }
+
+  .cell.active.bomb {
+    background: rgba(255, 60, 60, 0.15);
+    border-color: #ff4444;
+    box-shadow: 0 0 18px rgba(255,60,60,0.5), inset 0 0 12px rgba(255,60,60,0.08);
+    animation: pulseBomb 0.5s ease-in-out infinite alternate;
+  }
+
+  .cell.hit {
+    background: rgba(78, 205, 196, 0.25);
+    border-color: var(--cool);
+    animation: hitFlash 0.3s ease forwards;
+  }
+
+  .cell.miss {
+    background: rgba(255,60,60,0.2);
+    border-color: #ff4444;
+    animation: missFlash 0.3s ease forwards;
+  }
+
+  @keyframes pulse {
+    from { transform: scale(1); box-shadow: 0 0 14px var(--glow); }
+    to   { transform: scale(1.05); box-shadow: 0 0 26px var(--glow); }
+  }
+
+  @keyframes pulseBomb {
+    from { transform: scale(1); }
+    to   { transform: scale(1.06) rotate(-3deg); }
+  }
+
+  @keyframes hitFlash {
+    0%   { transform: scale(1.15); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  @keyframes missFlash {
+    0%   { transform: scale(0.92); }
+    100% { transform: scale(1); }
+  }
+
+  /* floating +1 / -1 */
+  .floaty {
+    position: fixed;
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.6rem;
+    pointer-events: none;
+    animation: floatUp 0.8s ease forwards;
+    z-index: 999;
+  }
+  .floaty.plus  { color: var(--gold); text-shadow: 0 0 10px var(--glow); }
+  .floaty.minus { color: #ff5555; }
+
+  @keyframes floatUp {
+    0%   { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-60px) scale(1.3); }
+  }
+
+  /* ── BUTTONS ── */
+  .btn {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.1rem;
+    letter-spacing: 1px;
+    border: none;
+    border-radius: 50px;
+    padding: 14px 40px;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.15s;
+  }
+
+  .btn:active { transform: scale(0.93); }
+
+  .btn-start {
+    background: linear-gradient(135deg, var(--gold), var(--hot));
+    color: #1a0a00;
+    box-shadow: 0 6px 24px rgba(255,107,53,0.4);
+  }
+
+  .btn-start:hover { box-shadow: 0 8px 30px rgba(255,215,0,0.5); }
+
+  .btn-restart {
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.2);
+    margin-top: 12px;
+  }
+
+  /* ── OVERLAYS ── */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 8, 30, 0.88);
+    backdrop-filter: blur(6px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    gap: 12px;
+    padding: 24px;
+    text-align: center;
+    transition: opacity 0.3s;
+  }
+
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+
+  .overlay-emoji { font-size: 4rem; margin-bottom: 4px; }
+
+  .overlay h2 {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(1.8rem, 6vw, 2.6rem);
+    color: var(--gold);
+    text-shadow: 0 0 20px var(--glow);
+  }
+
+  .overlay p {
+    color: #c0c0e0;
+    font-size: 1rem;
+    max-width: 280px;
+    line-height: 1.5;
+  }
+
+  .final-score {
+    font-family: 'Fredoka One', cursive;
+    font-size: 3.5rem;
+    color: var(--gold);
+    line-height: 1;
+  }
+
+  /* ── COMBO ── */
+  .combo-bar {
+    height: 6px;
+    width: 100%;
+    max-width: 420px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+
+  .combo-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cool), var(--gold));
+    border-radius: 99px;
+    width: 0%;
+    transition: width 0.2s;
+  }
+
+  .combo-label {
+    font-size: 0.8rem;
+    color: #8888aa;
+    letter-spacing: 1px;
+    margin-bottom: 14px;
+    height: 18px;
+  }
+
+  .combo-label span { color: var(--cool); font-weight: 800; }
+
+  /* ── LEVEL BADGE ── */
+  .level-badge {
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--purple);
+    margin-bottom: 12px;
+  }
+
+  /* particle canvas */
+  #particles {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+
+<!-- Start Overlay -->
+<div class="overlay" id="startOverlay">
+  <div class="overlay-emoji">🌟</div>
+  <h2>Pukul Bintang!</h2>
+  <p>Klik bintang ⭐ secepat mungkin. Hindari bom 💣 — atau skormu berkurang!</p>
+  <button class="btn btn-start" onclick="startGame()">MULAI MAIN ▶</button>
+</div>
+
+<!-- Game Over Overlay -->
+<div class="overlay hidden" id="endOverlay">
+  <div class="overlay-emoji" id="endEmoji">🎉</div>
+  <h2 id="endTitle">Waktu Habis!</h2>
+  <div class="final-score" id="finalScore">0</div>
+  <p id="endMsg">Terus latihan untuk skor lebih tinggi!</p>
+  <button class="btn btn-start" onclick="startGame()">MAIN LAGI 🔄</button>
+</div>
+
+<h1>Pukul Bintang!</h1>
+<p class="subtitle">KLIK CEPAT • HINDARI BOM</p>
+
+<!-- HUD -->
+<div class="hud">
+  <div class="hud-card">
+    <span class="hud-label">Skor</span>
+    <span class="hud-value" id="score-val">0</span>
+  </div>
+  <div class="hud-card">
+    <span class="hud-label">Waktu</span>
+    <span class="hud-value" id="timer-val">30</span>
+  </div>
+  <div class="hud-card">
+    <span class="hud-label">Rekor</span>
+    <span class="hud-value" id="highscore-val">0</span>
+  </div>
+</div>
+
+<!-- Combo -->
+<div class="combo-label" id="comboLabel">&nbsp;</div>
+<div class="combo-bar"><div class="combo-fill" id="comboFill"></div></div>
+
+<!-- Level -->
+<div class="level-badge" id="levelBadge">LEVEL 1</div>
+
+<!-- Grid -->
+<div class="grid" id="grid"></div>
+
+<script>
+  const GRID_SIZE = 16;
+  const ICONS = {
+    star: '⭐',
+    bomb: '💣',
+    bonus: '💎',
+    empty: ''
+  };
+
+  let score = 0, highscore = 0, timeLeft = 30;
+  let activeCell = -1, activeType = 'empty';
+  let spawnInterval, timerInterval, comboTimeout;
+  let combo = 0, maxCombo = 0;
+  let running = false;
+
+  // Build grid
+  const grid = document.getElementById('grid');
+  const cells = [];
+  for (let i = 0; i < GRID_SIZE; i++) {
+    const c = document.createElement('div');
+    c.className = 'cell';
+    c.dataset.i = i;
+    c.addEventListener('click', () => handleClick(i));
+    c.addEventListener('touchstart', e => { e.preventDefault(); handleClick(i); }, { passive: false });
+    grid.appendChild(c);
+    cells.push(c);
+  }
+
+  function getLevel() {
+    if (score < 10) return 1;
+    if (score < 25) return 2;
+    if (score < 50) return 3;
+    if (score < 80) return 4;
+    return 5;
+  }
+
+  function getSpawnDelay() {
+    const lv = getLevel();
+    return Math.max(400, 900 - (lv - 1) * 120);
+  }
+
+  function getBombChance() {
+    return Math.min(0.3, 0.1 + (getLevel() - 1) * 0.05);
+  }
+
+  function getBonusChance() { return 0.1; }
+
+  function updateHUD() {
+    document.getElementById('score-val').textContent = score;
+    document.getElementById('timer-val').textContent = timeLeft;
+    document.getElementById('highscore-val').textContent = highscore;
+    document.getElementById('levelBadge').textContent = `LEVEL ${getLevel()}`;
+  }
+
+  function clearActive() {
+    if (activeCell >= 0) {
+      cells[activeCell].className = 'cell';
+      cells[activeCell].textContent = '';
+    }
+    activeCell = -1;
+    activeType = 'empty';
+  }
+
+  function spawnTarget() {
+    clearActive();
+    const idx = Math.floor(Math.random() * GRID_SIZE);
+    const r = Math.random();
+    let type;
+    if (r < getBombChance()) type = 'bomb';
+    else if (r < getBombChance() + getBonusChance()) type = 'bonus';
+    else type = 'star';
+
+    activeCell = idx;
+    activeType = type;
+    cells[idx].textContent = ICONS[type];
+    cells[idx].className = 'cell active' + (type === 'bomb' ? ' bomb' : '');
+
+    // auto-clear after a bit
+    const showTime = getSpawnDelay() * 1.4;
+    clearTimeout(comboTimeout);
+    comboTimeout = setTimeout(() => {
+      if (activeCell === idx && running) {
+        clearActive();
+        if (type === 'star' || type === 'bonus') {
+          breakCombo();
+        }
+        scheduleNext();
+      }
+    }, showTime);
+  }
+
+  function scheduleNext() {
+    clearInterval(spawnInterval);
+    if (!running) return;
+    spawnInterval = setTimeout(spawnTarget, getSpawnDelay());
+  }
+
+  function handleClick(idx) {
+    if (!running) return;
+
+    if (idx === activeCell) {
+      const type = activeType;
+      clearTimeout(comboTimeout);
+      clearActive();
+
+      if (type === 'bomb') {
+        // hit bomb
+        score = Math.max(0, score - 3);
+        combo = 0;
+        cells[idx].className = 'cell miss';
+        cells[idx].textContent = '💥';
+        showFloaty(idx, '-3', 'minus');
+        setTimeout(() => { cells[idx].className = 'cell'; cells[idx].textContent = ''; }, 400);
+        triggerShake();
+      } else {
+        // hit star or bonus
+        const pts = type === 'bonus' ? 3 : 1;
+        combo++;
+        maxCombo = Math.max(maxCombo, combo);
+        const comboBonus = combo >= 3 ? Math.floor(combo / 3) : 0;
+        const total = pts + comboBonus;
+        score += total;
+        cells[idx].className = 'cell hit';
+        cells[idx].textContent = type === 'bonus' ? '✨' : '💫';
+        showFloaty(idx, `+${total}`, 'plus');
+        if (combo >= 3) triggerParticles(idx);
+        setTimeout(() => { cells[idx].className = 'cell'; cells[idx].textContent = ''; }, 300);
+        updateComboUI();
+      }
+      updateHUD();
+      scheduleNext();
+    } else if (activeCell >= 0) {
+      // wrong cell — miss
+      cells[idx].className = 'cell miss';
+      setTimeout(() => { cells[idx].className = 'cell'; }, 300);
+    }
+  }
+
+  function breakCombo() {
+    if (combo > 0) {
+      combo = 0;
+      updateComboUI();
+    }
+  }
+
+  function updateComboUI() {
+    const fill = document.getElementById('comboFill');
+    const label = document.getElementById('comboLabel');
+    const pct = Math.min(100, (combo / 10) * 100);
+    fill.style.width = pct + '%';
+    if (combo >= 2) {
+      label.innerHTML = `🔥 Combo <span>×${combo}</span>`;
+    } else {
+      label.innerHTML = '&nbsp;';
+    }
+  }
+
+  function showFloaty(cellIdx, text, cls) {
+    const cell = cells[cellIdx];
+    const rect = cell.getBoundingClientRect();
+    const el = document.createElement('div');
+    el.className = `floaty ${cls}`;
+    el.textContent = text;
+    el.style.left = (rect.left + rect.width / 2 - 20) + 'px';
+    el.style.top  = (rect.top + rect.height / 2) + 'px';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  }
+
+  function triggerShake() {
+    document.body.style.animation = 'none';
+    document.body.style.transform = 'translateX(-4px)';
+    setTimeout(() => { document.body.style.transform = 'translateX(4px)'; }, 60);
+    setTimeout(() => { document.body.style.transform = ''; }, 120);
+  }
+
+  // Particles
+  const canvas = document.getElementById('particles');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  window.addEventListener('resize', () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
+
+  let particles = [];
+  function triggerParticles(cellIdx) {
+    const cell = cells[cellIdx];
+    const rect = cell.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    for (let i = 0; i < 18; i++) {
+      particles.push({
+        x: cx, y: cy,
+        vx: (Math.random() - 0.5) * 8,
+        vy: (Math.random() - 0.7) * 8,
+        life: 1,
+        color: ['#FFD700','#FF6B35','#4ECDC4','#a855f7'][Math.floor(Math.random()*4)],
+        r: Math.random() * 5 + 2
+      });
+    }
+    if (!animating) animParticles();
+  }
+
+  let animating = false;
+  function animParticles() {
+    animating = true;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles = particles.filter(p => p.life > 0);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      p.vy += 0.25;
+      p.life -= 0.03;
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    if (particles.length > 0) requestAnimationFrame(animParticles);
+    else animating = false;
+  }
+
+  // Timer
+  function startTimer() {
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      updateHUD();
+      if (timeLeft <= 0) endGame();
+    }, 1000);
+  }
+
+  function startGame() {
+    score = 0; combo = 0; maxCombo = 0; timeLeft = 30; running = true;
+    document.getElementById('startOverlay').classList.add('hidden');
+    document.getElementById('endOverlay').classList.add('hidden');
+    updateHUD();
+    updateComboUI();
+    cells.forEach(c => { c.className = 'cell'; c.textContent = ''; });
+    clearTimeout(comboTimeout);
+    clearInterval(spawnInterval);
+    clearInterval(timerInterval);
+    spawnTarget();
+    startTimer();
+  }
+
+  function endGame() {
+    running = false;
+    clearInterval(timerInterval);
+    clearInterval(spawnInterval);
+    clearTimeout(comboTimeout);
+    clearActive();
+
+    if (score > highscore) highscore = score;
+    updateHUD();
+
+    const overlay = document.getElementById('endOverlay');
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('endEmoji').textContent = score >= 20 ? '🏆' : score >= 10 ? '🎉' : '😅';
+    document.getElementById('endTitle').textContent = score >= 20 ? 'Luar Biasa!' : score >= 10 ? 'Bagus Sekali!' : 'Waktu Habis!';
+    document.getElementById('endMsg').textContent =
+      maxCombo >= 5 ? `Combo terbaik kamu: ×${maxCombo} 🔥 Keren banget!` :
+      score >= 10 ? `Combo terbaik: ×${maxCombo}. Bisa lebih baik lagi!` :
+      `Latihan lagi ya! Skor rekor: ${highscore}`;
+
+    overlay.classList.remove('hidden');
+  }
+</script>
+</body>
+  </html>
